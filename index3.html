@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Password PR – Password Strength Analyzer</title>
+<meta name="description" content="Password PR tests how strong your password really is, entirely in your browser. Nothing is sent, stored, or logged.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🛡️%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0b111e;--card:#111827;--line:#1e293b;--text:#fff;--sub:#94a3b8;--cyan:#38bdf8;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(1100px 500px at 50% -120px,#13233f 0%,var(--bg) 70%) no-repeat,var(--bg);
+  color:var(--text);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:56px 20px 56px}
+.hero{text-align:center;margin-bottom:32px}
+.eyebrow{display:inline-block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  border:1px solid var(--line);border-radius:999px;padding:4px 12px;margin-bottom:18px}
+h1{font-size:clamp(2.6rem,8vw,4rem);line-height:1.05;font-weight:800;letter-spacing:-.03em;margin:0 0 12px}
+.lead{color:var(--sub);font-size:1.1rem;margin:0 auto;max-width:520px}
+
+/* Search-bar style input */
+.bar{display:flex;align-items:center;gap:6px;background:#f8fafc;border-radius:999px;padding:8px 8px 8px 26px;
+  box-shadow:0 10px 40px rgba(0,0,0,.45);border:2px solid transparent;transition:box-shadow .15s,border-color .15s}
+.bar:focus-within{border-color:var(--cyan);box-shadow:0 0 0 4px rgba(56,189,248,.28),0 10px 40px rgba(0,0,0,.45)}
+.bar input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#0b111e;font:500 1.15rem ui-monospace,Menlo,Consolas,monospace;padding:12px 0}
+.bar input::placeholder{color:#64748b;font-family:Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.ghost{background:transparent;border:0;color:#334155;font-weight:600;font-size:.92rem;padding:10px 14px;border-radius:999px}
+.ghost:hover{background:#e2e8f0}
+.go{background:var(--cyan);color:#0b111e;border:0;font-weight:700;padding:14px 28px;border-radius:999px;font-size:1rem}
+.go:hover{background:#7dd3fc}
+.under{display:flex;justify-content:center;margin-top:14px}
+.link{background:transparent;border:1px solid var(--line);color:var(--cyan);padding:8px 18px;border-radius:999px;font-weight:600;font-size:.9rem}
+.link:hover{border-color:var(--cyan)}
+
+/* Stat strip */
+.strip{display:grid;grid-template-columns:1fr 1fr 1fr;margin:36px 0 24px}
+.stat{text-align:center;padding:4px 12px;min-width:0}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat b{display:block;font-size:clamp(1.5rem,5.2vw,2.6rem);font-weight:800;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.stat span{display:block;margin-top:6px;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--sub)}
+
+/* Banner */
+.banner{border:1px solid;border-radius:14px;padding:18px 20px;margin-bottom:20px}
+.banner[hidden]{display:none}
+.banner.bad{background:#450a0a;border-color:#ef4444}
+.banner.mid{background:#451a03;border-color:#f59e0b}
+.banner.good{background:#052e16;border-color:#22c55e}
+.banner h2{margin:0 0 2px;font-size:1.25rem;font-weight:800}
+.banner p{margin:0;color:#e2e8f0;font-size:.95rem}
+.meter{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
+.meter i{height:6px;border-radius:3px;background:rgba(255,255,255,.14)}
+.bad .meter i.on{background:#ef4444}.mid .meter i.on{background:#f59e0b}.good .meter i.on{background:#22c55e}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.card[hidden]{display:none}
+.card h3{margin:0 0 12px;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--sub);font-weight:700}
+.rows div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line)}
+.rows div:first-child{border-top:0;padding-top:0}
+.rows span{color:var(--sub)}.rows b{text-align:right}
+.warn{color:#fbbf24;font-weight:600;margin:0 0 8px}
+.card ul{margin:0;padding-left:20px;color:#e2e8f0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 12px;font:.82rem ui-monospace,Menlo,monospace;color:#cbd5e1}
+.sep{height:1px;background:var(--line);margin:16px 0}
+
+/* Generator */
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0;color:#e2e8f0;font-size:.92rem}
+.opts label{display:flex;align-items:center;gap:8px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--cyan);width:16px;height:16px}
+input[type=range]{width:100%;accent-color:var(--cyan)}
+.lenl{display:flex;justify-content:space-between;color:#e2e8f0;font-size:.92rem;margin-bottom:6px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions .go{padding:11px 22px}
+.sec{background:transparent;border:1px solid var(--line);color:#fff;padding:11px 22px;border-radius:999px;font-weight:600}
+.sec:hover{border-color:var(--cyan)}
+.note{color:var(--sub);font-size:.85rem;margin:12px 0 0}
+#err{display:none;background:#450a0a;border:1px solid #ef4444;border-radius:12px;padding:12px 16px;margin-bottom:16px}
+footer{text-align:center;color:var(--sub);font-size:.82rem;margin-top:32px}
+
+@media (max-width:520px){
+  main{padding-top:36px}
+  .bar{padding-left:18px}
+  .go{padding:12px 18px}
+  .stat{padding:4px 6px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow">Private · Client-side only</div>
+    <h1>Password PR</h1>
+    <p class="lead">How strong is your password, really? Find out in seconds. It never leaves your browser.</p>
+  </header>
+
+  <div id="err" role="alert">The zxcvbn library couldn’t load, so analysis is unavailable. Password generation still works.</div>
+
+  <form class="bar" id="form" autocomplete="off" onsubmit="return false">
+    <input id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="128" placeholder="Type or paste a password" aria-label="Password to test">
+    <button id="toggle" class="ghost" type="button" aria-pressed="false">Show</button>
+    <button id="analyze" class="go" type="button">Analyze</button>
+  </form>
+  <div class="under"><button id="genTop" class="link" type="button">Generate a strong password</button></div>
+
+  <section class="strip" aria-live="polite">
+    <div class="stat"><b id="ent">—</b><span>Entropy bits</span></div>
+    <div class="stat"><b id="t4">—</b><span>Offline crack time</span></div>
+    <div class="stat"><b id="score">—</b><span>Strength score</span></div>
+  </section>
+
+  <section id="banner" class="banner" hidden aria-live="polite">
+    <h2 id="bt"></h2><p id="bp"></p>
+    <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </section>
+
+  <section class="card" id="attacks" hidden>
+    <h3>Attack scenarios</h3>
+    <div class="rows">
+      <div><span>Online, throttled (100 guesses/hour)</span><b id="t1"></b></div>
+      <div><span>Online, unthrottled (10 guesses/second)</span><b id="t2"></b></div>
+      <div><span>Offline, slow hash (10,000/second)</span><b id="t3"></b></div>
+      <div><span>Offline, fast hash (10 billion/second)</span><b id="t4b"></b></div>
+      <div><span>Estimated guesses needed</span><b id="gs"></b></div>
+    </div>
+  </section>
+
+  <section class="card" id="fb" hidden>
+    <h3>Warnings &amp; suggestions</h3>
+    <p class="warn" id="warn"></p>
+    <ul id="sug"></ul>
+    <div id="patWrap" hidden>
+      <div class="sep"></div>
+      <h3>Detected patterns</h3>
+      <div class="chips" id="pats"></div>
+    </div>
+  </section>
+
+  <section class="card" id="genCard">
+    <h3>Password generator</h3>
+    <div class="lenl"><label for="len">Length</label><b id="lenv">20</b></div>
+    <input id="len" type="range" min="8" max="64" value="20">
+    <div class="opts">
+      <label><input type="checkbox" id="lo" checked> Lowercase</label>
+      <label><input type="checkbox" id="up" checked> Uppercase</label>
+      <label><input type="checkbox" id="di" checked> Numbers</label>
+      <label><input type="checkbox" id="sy" checked> Symbols</label>
+    </div>
+    <div class="actions">
+      <button id="gen" class="go" type="button">Generate Password</button>
+      <button id="copy" class="sec" type="button">Copy</button>
+    </div>
+    <p class="note" id="note">Built with window.crypto.getRandomValues() and unbiased sampling. The result appears in the bar above.</p>
+  </section>
+
+  <footer>No accounts, no tracking, no storage. Strength estimates by zxcvbn.</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/zxcvbn/4.4.2/zxcvbn.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var pw=$("pw"), shown=false;
+  var segs=document.querySelectorAll(".meter i");
+  var NOTE=$("note").textContent;
+
+  if(typeof window.zxcvbn!=="function"){$("err").style.display="block";}
+
+  function fmt(n){return n<1e6?Math.round(n).toLocaleString():n.toExponential(2).replace("e+"," × 10^");}
+  function show(id,on){$(id).hidden=!on;}
+
+  function reset(){
+    ["ent","t4","score"].forEach(function(k){$(k).textContent="—";});
+    show("banner",false);show("attacks",false);show("fb",false);
+  }
+
+  function analyze(){
+    var v=pw.value;
+    if(!v||typeof window.zxcvbn!=="function"){reset();return;}
+    var r=zxcvbn(v.slice(0,100)), s=r.score, ct=r.crack_times_display;
+
+    $("ent").textContent=Math.log2(r.guesses).toFixed(1);
+    $("t4").textContent=ct.offline_fast_hashing_1e10_per_second;
+    $("score").textContent=s+" / 4";
+
+    var cls=s<=1?"bad":s===2?"mid":"good";
+    var b=$("banner"); b.className="banner "+cls; b.hidden=false;
+    $("bt").textContent=s<=1?"Weak: easily cracked":s===2?"Moderate: could be stronger":"Strong: great password";
+    $("bp").textContent=s<=1?"This password follows common patterns or is short enough for attackers to guess quickly."
+      :s===2?"It holds up against casual attacks, but a determined attacker with fast hardware could get through."
+      :"This password resists even heavy offline guessing. Use it with a password manager and never reuse it.";
+    segs.forEach(function(el,i){el.className=i<Math.max(1,s)?"on":"";});
+
+    $("t1").textContent=ct.online_throttling_100_per_hour;
+    $("t2").textContent=ct.online_no_throttling_10_per_second;
+    $("t3").textContent=ct.offline_slow_hashing_1e4_per_second;
+    $("t4b").textContent=ct.offline_fast_hashing_1e10_per_second;
+    $("gs").textContent=fmt(r.guesses);
+    show("attacks",true);
+
+    var w=r.feedback.warning||"";
+    $("warn").textContent=w; $("warn").hidden=!w;
+    var ul=$("sug"); ul.textContent="";
+    r.feedback.suggestions.forEach(function(t){var li=document.createElement("li");li.textContent=t;ul.appendChild(li);});
+    var p=$("pats"); p.textContent="";
+    r.sequence.forEach(function(m){
+      var d=document.createElement("span"); d.className="chip";
+      d.textContent=m.pattern+": "+(shown?m.token:"•".repeat(Math.min(m.token.length,8)));
+      p.appendChild(d);
+    });
+    $("patWrap").hidden=!r.sequence.length;
+    show("fb",!!(w||r.feedback.suggestions.length||r.sequence.length));
+  }
+
+  pw.addEventListener("input",analyze);
+  $("analyze").addEventListener("click",function(){analyze();pw.focus();});
+  $("toggle").addEventListener("click",function(){
+    shown=!shown; pw.type=shown?"text":"password";
+    this.textContent=shown?"Hide":"Show"; this.setAttribute("aria-pressed",shown);
+    analyze();
+  });
+
+  // Unbiased random integer in [0,max) using only crypto.getRandomValues
+  function randInt(max){
+    var lim=Math.floor(4294967296/max)*max, a=new Uint32Array(1);
+    do{window.crypto.getRandomValues(a);}while(a[0]>=lim);
+    return a[0]%max;
+  }
+  var SETS={lo:"abcdefghijklmnopqrstuvwxyz",up:"ABCDEFGHIJKLMNOPQRSTUVWXYZ",di:"0123456789",sy:"!@#$%^&*()-_=+[]{};:,.?/~"};
+  $("len").addEventListener("input",function(){$("lenv").textContent=this.value;});
+
+  function generate(){
+    var chosen=Object.keys(SETS).filter(function(k){return $(k).checked;}).map(function(k){return SETS[k];});
+    if(!chosen.length){$("note").textContent="Select at least one character type.";return;}
+    $("note").textContent=NOTE;
+    var pool=chosen.join(""), n=+$("len").value, out, ok;
+    do{
+      out="";for(var i=0;i<n;i++){out+=pool.charAt(randInt(pool.length));}
+      ok=chosen.every(function(set){for(var j=0;j<out.length;j++){if(set.indexOf(out.charAt(j))>-1)return true;}return false;});
+    }while(!ok);
+    pw.value=out;analyze();
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  $("gen").addEventListener("click",generate);
+  $("genTop").addEventListener("click",generate);
+
+  $("copy").addEventListener("click",function(){
+    var b=this,reset=function(t){b.textContent=t;setTimeout(function(){b.textContent="Copy";},1300);};
+    try{navigator.clipboard.writeText(pw.value).then(function(){reset("Copied");},function(){reset("Copy failed");});}
+    catch(e){reset("Unavailable");}
+  });
+})();
+</script>
+</body>
+</html>
